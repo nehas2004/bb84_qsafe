@@ -2600,7 +2600,8 @@ def recursive_send_message():
             # Then send the encrypted message
             peer_entry = dict(chat_entry)
             peer_entry["plaintext"] = ""
-            peer_entry["key_used"]  = ""
+            # Keep key_used so peer can decrypt with priority 1 decryption
+            # peer_entry["key_used"] = ""  # REMOVED: Need this for decryption
             req_lib.post(f"http://{peer_ip}:5000/api/chat/receive", json=peer_entry, timeout=3)
         except Exception as e:
             print(f"[Recursive] Failed to sync to peer: {e}")
