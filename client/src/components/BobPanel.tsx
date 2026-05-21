@@ -60,6 +60,8 @@ const BobPanel: React.FC = () => {
         noiseStats, setNoiseStats
     } = useProject();
 
+    const [trueQber, setTrueQber] = useState<number | null>(null);
+
     const [isReceiving, setIsReceiving] = useState(false);
     const [isSifting, setIsSifting] = useState(false);
     const [isVerifying, setIsVerifying] = useState(false);
@@ -82,6 +84,7 @@ const BobPanel: React.FC = () => {
         setAbortContext(null);
         setShowFastSuccess(false);
         setEnvironmentalNoiseNotice(null);
+        setTrueQber(null);
         try {
             addLog('info', 'Bob receiving qubits...');
 
@@ -240,8 +243,15 @@ const BobPanel: React.FC = () => {
                 pa_stats,
                 pa_warning,
                 efficiency_tags,
+                true_qber,
             } = res.data;
-            if (typeof newQber === 'number') setQber(newQber);
+            // Show the actual True QBER (computed using Cascade findings) in the main UI if available, else fallback to sample QBER
+            if (typeof true_qber === 'number') {
+                setQber(true_qber);
+                setTrueQber(true_qber);
+            } else if (typeof newQber === 'number') {
+                setQber(newQber);
+            }
             if (newPHat !== undefined) setPHat(newPHat);
             else if (p_hat !== undefined) setPHat(p_hat);
             if (qber_sn !== undefined) setQberSn(qber_sn);
@@ -659,7 +669,11 @@ const BobPanel: React.FC = () => {
                         Cascade Error Correction Summary
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 8, marginBottom: 12 }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, marginBottom: 12 }}>
+                        <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--bg-sidebar)', border: '1px solid var(--border-light)' }}>
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>True Channel QBER</div>
+                            <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>{typeof trueQber === 'number' ? `${trueQber.toFixed(2)}%` : '—'}</div>
+                        </div>
                         <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--bg-sidebar)', border: '1px solid var(--border-light)' }}>
                             <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Errors Found</div>
                             <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>{cascadeReport.stats?.errors_found ?? 0}</div>

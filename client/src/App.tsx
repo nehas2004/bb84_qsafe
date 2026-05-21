@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import './App.css';
 import ConnectionPanel from './components/ConnectionPanel';
@@ -16,6 +16,14 @@ type Tab = 'overview' | 'dashboard' | 'lab' | 'chat' | 'comparison';
 const App: React.FC = () => {
     const { role, setRole, connected } = useProject();
     const [activeTab, setActiveTab] = useState<Tab>('overview');
+
+    useEffect(() => {
+        const handleSwitch = (e: any) => {
+            if (e.detail) setActiveTab(e.detail);
+        };
+        window.addEventListener('switchTab', handleSwitch);
+        return () => window.removeEventListener('switchTab', handleSwitch);
+    }, []);
 
     return (
         <div className="app-container">

@@ -2,7 +2,7 @@
 import { createContext, useContext, useReducer, type Dispatch, type ReactNode } from 'react';
 import type { AttackScenario, ProtocolKey } from '../data/types';
 
-export type DashboardTab = 'overview' | 'qber' | 'features' | 'pipeline' | 'deepdive' | 'ai' | 'keymanagement' | 'performance';
+export type DashboardTab = 'overview' | 'liveanalysis' | 'qber' | 'features' | 'pipeline' | 'deepdive' | 'keymanagement' | 'performance';
 
 type FeatureFilter = 'all' | 'differences' | 'qsafe';
 
@@ -36,7 +36,7 @@ type DashboardAction =
   | { type: 'AI_CLEAR' };
 
 const initialState: DashboardState = {
-  activeTab: 'overview',
+  activeTab: 'liveanalysis',
   activeProtocol: 'e91',
   attackScenario: 'no_attack',
   featureFilter: 'all',

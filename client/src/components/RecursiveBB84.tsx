@@ -152,7 +152,7 @@ const RecursiveBB84: React.FC = () => {
         setSending(true);
         setSendError('');
         try {
-            const res = await axios.post('/api/recursive/send_message', { message: message.trim(), length: 40 });
+            const res = await axios.post('/api/recursive/send_message', { message: message.trim(), length: 128 });
             if (res.data.error) { setSendError(res.data.error); return; }
             const d = res.data;
             const entry: ActivityEntry = {

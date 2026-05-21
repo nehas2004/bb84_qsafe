@@ -3,6 +3,5 @@ export { QBERPanel } from './QBERPanel';
 export { FeatureMatrixPanel } from './FeatureMatrixPanel';
 export { PipelinePanel } from './PipelinePanel';
 export { ProtocolDeepDivePanel } from './ProtocolDeepDivePanel';
-export { AIAnalysisPanel } from './AIAnalysisPanel';
 export { KeyManagementPanel } from './KeyManagementPanel';
 export { PerformanceMetricsPanel } from './PerformanceMetricsPanel';

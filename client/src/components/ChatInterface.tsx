@@ -98,7 +98,7 @@ const ChatActivityLog: React.FC<{ entries: ActivityLogEntry[] }> = ({ entries })
 // ─── Main Chat Component ─────────────────────────────────────────────────────
 
 const ChatInterface: React.FC = () => {
-    const { role, sharedKey, addLog, connected } = useProject();
+    const { role, sharedKey, addLog, connected, manualNoiseEnabled, manualNoiseRate } = useProject();
     const [messages, setMessages] = useState<ChatEntry[]>([]);
     const [input, setInput] = useState('');
     const [sending, setSending] = useState(false);
@@ -107,6 +107,7 @@ const ChatInterface: React.FC = () => {
     // bias stored in component state (mirrors server RAM)
     const [currentBias, setCurrentBias] = useState<number | null>(null);
     const [roundNum, setRoundNum] = useState(0);
+    const [isLockedOut, setIsLockedOut] = useState(false);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const chatAreaRef = useRef<HTMLDivElement>(null);
@@ -115,7 +116,7 @@ const ChatInterface: React.FC = () => {
     const prevMsgCount = useRef(0);
 
     const keyStr = sharedKey.join('');
-    const hasKey = keyStr.length > 0;
+    const hasKey = keyStr.length > 0 && !isLockedOut;
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -137,14 +138,18 @@ const ChatInterface: React.FC = () => {
         if (!connected) return;
         const fetchMessages = async () => {
             try {
-                const res = await axios.post('/api/chat/messages', { key: keyStr });
+                // Do NOT pass keyStr here — the server stores key_used per
+                // recursive message and decrypts received messages using that
+                // stored slice.  Passing the initial sharedKey would decrypt
+                // with the wrong key (each round generates a fresh key).
+                const res = await axios.post('/api/chat/messages', {});
                 setMessages(res.data.messages || []);
             } catch { }
         };
         fetchMessages();
         pollRef.current = setInterval(fetchMessages, 1500);
         return () => clearInterval(pollRef.current);
-    }, [connected, keyStr]);
+    }, [connected]);
 
     useEffect(() => {
         if (messages.length > prevMsgCount.current && shouldAutoScroll.current) {
@@ -216,14 +221,16 @@ const ChatInterface: React.FC = () => {
 
             pushLog('step', `── Round ${roundBefore + 1} ─────────────────────────────────`);
             pushLog('info', `🔑 Previous key bias: ${(biasBefore * 100).toFixed(1)}% diagonal`);
-            pushLog('info', `   Alice generates 40 qubits with ${(biasBefore * 100).toFixed(1)}/${((1 - biasBefore) * 100).toFixed(1)} diagonal/rect basis…`);
+            pushLog('info', `   Alice generates 128 qubits with ${(biasBefore * 100).toFixed(1)}/${((1 - biasBefore) * 100).toFixed(1)} diagonal/rect basis…`);
             pushLog('info', `   Bob predicts bases using same ${(biasBefore * 100).toFixed(1)}% probability…`);
 
             // Step 1: run biased BB84 + encrypt + store in chat feed via backend
             const res = await axios.post('/api/recursive/send_message', {
                 message: msgText,
                 sender: role,
-                length: 40,
+                manual_noise_enabled: manualNoiseEnabled,
+                manual_noise_rate: manualNoiseRate,
+                length: 128,
             });
 
             if (res.data.error) {
@@ -235,10 +242,34 @@ const ChatInterface: React.FC = () => {
             const d = res.data;
             const distD = d.basis_dist?.pct_diag ?? 0;
             const distR = 100 - distD;
+            const sa    = d.security_analysis ?? {};
+            const cs    = d.cascade_stats    ?? {};
+            const pa    = d.pa_stats         ?? {};
 
             pushLog('step', `   Qubits sent: ${d.basis_dist?.total} | Sifted: ${d.sifted_length} bits`);
-            pushLog('step', `   Basis split → ${distR.toFixed(0)}% rect (+) · ${distD.toFixed(0)}% diag (×)`);
-            pushLog('step', `   QBER: ${d.qber.toFixed(1)}%  |  Errors: ${d.errors}`);
+            pushLog('step', `   Basis split  ${distR.toFixed(0)}% rect (+)  ·  ${distD.toFixed(0)}% diag (×)`);
+
+            // ── Security Analysis ─────────────────────────────────────────
+            const qberColor = d.qber > 11 ? 'warning' : d.qber > 5 ? 'step' : 'success';
+            pushLog(qberColor, `   QBER: ${d.qber?.toFixed(2)}%  |  Errors: ${d.errors}  |  Sifted: ${sa.n_sifted} bits`);
+            pushLog('info',    `   H\u2082(QBER): ${d.h2_qber?.toFixed(4)}  |  Secret Key Rate r: ${d.secret_key_rate?.toFixed(4)}  (${sa.secure ? 'SECURE' : 'INSECURE'})`);
+            pushLog('info',    `   Eve estimate p\u0302: ${d.p_hat?.toFixed(4)}  |  Basis Alignment: ${d.basis_alignment?.toFixed(1)}%  |  Sift Efficiency: ${sa.sift_efficiency}%`);
+
+            if (d.eve_active || d.p_hat > 0.05) {
+                pushLog('warning', `   \u26a0 Eve noise detected  p\u0302=${d.p_hat?.toFixed(3)}`);
+            }
+
+            // Cascade
+            if (cs.errors_found !== undefined) {
+                pushLog('step', `   Cascade: ${cs.errors_found} errors found | ${cs.rounds_run} rounds | ${cs.parities_exchanged} parities | Residual: ${d.residual_errors}`);
+            }
+
+            // Privacy Amplification
+            if (pa.amplification_applied) {
+                pushLog('step', `   Privacy Amp: ${pa.input_length} bits \u2192 ${pa.final_length} bits (${pa.compression_ratio}% compression | ${pa.entropy_loss} bits entropy leak removed)`);
+            } else if (pa.warning) {
+                pushLog('warning', `   PA: ${pa.warning}`);
+            }
 
             // ── Show the new key bits ──────────────────────────────────────
             const keyBits: number[] = d.final_key ?? [];
@@ -263,13 +294,27 @@ const ChatInterface: React.FC = () => {
             setRoundNum(d.round_num);
 
             // Refresh messages (backend already stored the message in chat_messages)
-            const msgRes = await axios.post('/api/chat/messages', { key: keyStr });
+            // No key needed — backend uses the per-message key_used for recursive messages.
+            const msgRes = await axios.post('/api/chat/messages', {});
             setMessages(msgRes.data.messages || []);
 
             addLog('success', `Recursive BB84 Round ${d.round_num} complete. Key: ${d.final_key_length} bits.`);
         } catch (err: any) {
-            pushLog('warning', `⚠ Error: ${err.response?.data?.error || err.message}`);
-            addLog('error', err.response?.data?.error || 'Send failed');
+            const data = err.response?.data;
+            const errorMsg = data?.error || err.message;
+            pushLog('warning', `⚠ Error: ${errorMsg}`);
+            addLog('error', errorMsg || 'Send failed');
+            
+            // Handle Eve lock out
+            if (data?.abort_reason === 'qber_threshold_exceeded' || errorMsg.includes('LOCKED')) {
+                setIsLockedOut(true);
+                pushLog('warning', '⏳ Redirecting to Quantum Lab in 5 seconds to establish fresh key...');
+                
+                // Set interval to update a countdown if desired, or just wait 5s
+                setTimeout(() => {
+                    window.dispatchEvent(new CustomEvent('switchTab', { detail: 'lab' }));
+                }, 5000);
+            }
         } finally {
             setSending(false);
         }

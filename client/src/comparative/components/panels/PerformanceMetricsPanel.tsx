@@ -30,11 +30,17 @@ export function PerformanceMetricsPanel() {
 
   return (
     <section style={{ display: 'grid', gap: 14 }}>
+
+      {/* Disclaimer */}
+      <div style={{ padding: '10px 16px', borderRadius: 8, background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)', fontSize: 12, color: '#92400e' }}>
+        ⚠ <strong>Theoretical Benchmarks:</strong> Values for published protocols (BB84, E91, B92, etc.) are derived from published literature.
+        QSafe-specific values reflect the current software simulation implementation.
+      </div>
+
       <div className="card">
         <div className="section-title">Performance & Capability Matrix</div>
         <p style={{ color: 'var(--text-secondary)', marginBottom: 14, fontSize: 13 }}>
-          Comprehensive comparison across core design, efficiency, security, and deployment dimensions. Click tabs to
-          explore each category.
+          Comparison across core design, efficiency, security, and deployment dimensions. Click tabs to explore each category.
         </p>
 
         <div style={{ display: 'flex', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
@@ -110,44 +116,21 @@ export function PerformanceMetricsPanel() {
       </div>
 
       <div className="card">
-        <div className="section-title">Category Insights</div>
+        <div className="section-title">Category Notes</div>
         <div style={{ padding: 14, backgroundColor: 'var(--bg-sidebar)', borderRadius: 6 }}>
           <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13 }}>
             {activeCategory === 'coreDesign' &&
-              'Core design parameters determine the fundamental approach: polarization vs entanglement vs continuous variables. QSafe uses classical polarization with dynamic biasing.'}
+              'Core design parameters determine the fundamental encoding approach: polarization vs. entanglement vs. continuous variables. QSafe uses standard polarization encoding (2 bases, 4 states) with a seed-derived dynamic basis bias layer.'}
             {activeCategory === 'efficiency' &&
-              'Efficiency metrics include sifting efficiency (percentage of useful bits retained) and secret key rate. QSafe achieves ~90% sifting with autonomous bias adaptation.'}
+              'Sifting efficiency is the primary differentiator. Standard BB84 retains ~50% of transmitted qubits; Recursive BB84 (QSafe) achieves ~80-90% via coordinated basis biasing from the shared seed key.'}
             {activeCategory === 'security' &&
-              'Security measures include QBER thresholds, attack detection speeds, and vulnerability resistance. QSafe combines hidden bias with explicit QBER monitoring.'}
+              'Security bounds are determined by the QBER threshold (11% for standard BB84), eavesdropping detection speed, and resistance to Photon Number Splitting (PNS) and intercept-resend attacks.'}
             {activeCategory === 'deployment' &&
-              'Deployment readiness spans from research/novel (QSafe) to very mature (BB84). Historical note: protocols mature 20-40 years after publication.'}
+              'Deployment maturity ranges from research-grade (QSafe, SGS04) to field-deployed (BB84). QSafe is a software-only simulation; physical deployment would require quantum optics hardware.'}
           </p>
         </div>
       </div>
 
-      <div className="card">
-        <div className="section-title">QSafe Comparative Advantages</div>
-        <div style={{ display: 'grid', gap: 10 }}>
-          <div style={{ padding: 12, backgroundColor: 'rgba(55,138,221,0.08)', borderLeft: '4px solid #378ADD', borderRadius: 4 }}>
-            <p style={{ fontWeight: 600, marginBottom: 4 }}>Hardware Requirements</p>
-            <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>
-              QSafe: Software-only, no specialized hardware | Others: Require quantum optics equipment
-            </p>
-          </div>
-          <div style={{ padding: 12, backgroundColor: 'rgba(29,158,117,0.08)', borderLeft: '4px solid #1D9E75', borderRadius: 4 }}>
-            <p style={{ fontWeight: 600, marginBottom: 4 }}>Self-Sustainability</p>
-            <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>
-              QSafe: Autonomous feedback loop eliminates key exhaustion | Others: Manual reset or continuous external supply
-            </p>
-          </div>
-          <div style={{ padding: 12, backgroundColor: 'rgba(216,90,48,0.08)', borderLeft: '4px solid #D85A30', borderRadius: 4 }}>
-            <p style={{ fontWeight: 600, marginBottom: 4 }}>Deployment Speed</p>
-            <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>
-              QSafe: Instant software deployment | Emerging protocols: 5-10 year maturation; Legacy: 20-40 year production readiness
-            </p>
-          </div>
-        </div>
-      </div>
     </section>
   );
 }

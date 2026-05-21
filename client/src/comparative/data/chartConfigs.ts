@@ -71,7 +71,6 @@ export const RADAR_LABELS = [
   'Key Match Rate',
   'Low QBER',
   'Post-Processing',
-  'UX Depth',
   'Attack Detection',
   'Throughput',
   'Scalability',

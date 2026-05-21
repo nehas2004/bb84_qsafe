@@ -18,7 +18,7 @@ class Bob(Node):
         self.last_flip_log = []
         self.hash_check_passed = None
 
-    def measure_qubits(self, encoded_qubits, noise_config=None):
+    def measure_qubits(self, encoded_qubits, noise_config=None, bias=None):
         """
         Receives a list of QuantumCircuits (qubits) from Alice.
         Generates random bases for each qubit.
@@ -32,6 +32,8 @@ class Bob(Node):
               channel_noise_rate  (float 0-1)  depolarizing error rate
               t1_us               (float)       thermal T1 in µs (optional)
               t2_us               (float)       thermal T2 in µs (optional)
+        bias : float | None
+            Probability [0-1] to choose the diagonal basis. If None, chosen 50/50.
 
         Returns
         -------
@@ -62,7 +64,11 @@ class Bob(Node):
 
         num_qubits = len(encoded_qubits)
         # Generate random bases: 0 = Rectilinear (+), 1 = Diagonal (x)
-        self.bob_bases = [secrets.choice([0, 1]) for _ in range(num_qubits)]
+        if bias is not None:
+            rng = secrets.SystemRandom()
+            self.bob_bases = [1 if rng.random() < bias else 0 for _ in range(num_qubits)]
+        else:
+            self.bob_bases = [secrets.choice([0, 1]) for _ in range(num_qubits)]
         self.measured_bits = []
 
         circuits_to_run = []

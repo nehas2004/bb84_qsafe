@@ -44,15 +44,19 @@ export function useProtocolData(attackScenario: AttackScenario = 'no_attack') {
     [],
   );
 
+  type KnownKey = keyof typeof protocols;
+  // Safe cast: unknown first avoids type incompatibility between protocol variants
+  const knownProtocols = protocols as unknown as Record<KnownKey, { radar_scores: { key_match: number; low_qber: number; post_processing: number; attack_detection: number; throughput: number; scalability: number } }>;
+
   const attackData = useMemo(() => ATTACK_QBER[attackScenario], [attackScenario]);
 
   const getRadarScores = (protocol: ProtocolKey) => {
-    const p = protocols[protocol];
+    const p = knownProtocols[protocol as KnownKey];
+    if (!p) return [0, 0, 0, 0, 0, 0];
     return [
       p.radar_scores.key_match,
       p.radar_scores.low_qber,
       p.radar_scores.post_processing,
-      p.radar_scores.ux_depth,
       p.radar_scores.attack_detection,
       p.radar_scores.throughput,
       p.radar_scores.scalability,

@@ -21,7 +21,7 @@ const AlicePanel: React.FC = () => {
         efficiencyTags
     } = useProject();
 
-    const [length, setLength] = useState(10);
+    const [length, setLength] = useState(100);
     const [loading, setLoading] = useState(false);
     const [siftedLen, setSiftedLen] = useState(0);
 
