@@ -1941,6 +1941,13 @@ def chat_messages_get():
     data = request.json or {}
     frontend_key = data.get('key', '')
 
+    # Ensure key store is populated before attempting decryption
+    if not standard_bb84_key_store:
+        _avail = alice.shared_key or bob.shared_key
+        if _avail:
+            standard_bb84_key_store = list(_avail)
+            print(f"[Chat] Auto-populated key store: {len(standard_bb84_key_store)} bits")
+
     processed = []
     for msg in chat_messages:
         m = dict(msg)
@@ -1956,15 +1963,11 @@ def chat_messages_get():
                 try:
                     offset = int(m['key_offset'])
                     n_bits = int(m['bits_consumed'])
-                    # Auto-populate from whichever device-side key is available
-                    if not standard_bb84_key_store:
-                        _avail = alice.shared_key or bob.shared_key
-                        if _avail:
-                            standard_bb84_key_store = list(_avail)
-                    if standard_bb84_key_store:
+                    if standard_bb84_key_store and offset + n_bits <= len(standard_bb84_key_store):
                         slice_bits  = standard_bb84_key_store[offset: offset + n_bits]
                         decrypt_key = ''.join(map(str, slice_bits))
-                except Exception:
+                except Exception as e:
+                    print(f"[Chat] Decryption error: {e}")
                     pass
 
             # Priority 3: legacy frontend key
@@ -1973,6 +1976,8 @@ def chat_messages_get():
 
             if decrypt_key:
                 m['plaintext'] = _xor_decrypt(m['encrypted_hex'], decrypt_key)
+            else:
+                m['plaintext'] = "<decryption failed>"
 
         processed.append(m)
 
@@ -2106,19 +2111,26 @@ def qkd_p2p_generate():
 @app.route('/api/qkd/sync_key', methods=['POST'])
 def qkd_sync_key():
     """Alice pushes her shared key to Bob's backend over WiFi."""
-    global shared_key_str
+    global shared_key_str, standard_bb84_key_store, standard_bb84_key_offset
     data = request.json or {}
     key = data.get('shared_key', '')
     if not key:
         return jsonify({"error": "No key provided"}), 400
     shared_key_str = key
+    # Also populate the OTP key store for message decryption
+    standard_bb84_key_store = [int(b) for b in key]
+    standard_bb84_key_offset = 0
+    # Update bob.shared_key for consistency
+    bob.shared_key = list(standard_bb84_key_store)
     print(f"[Bob] Received synced quantum key: {len(key)} bits | preview: {key[:10]}...")
+    print(f"[Bob] OTP key store populated: {len(standard_bb84_key_store)} bits, offset reset to 0")
     return jsonify({"success": True, "key_length": len(key)})
 
 
 @app.route('/api/chat/receive', methods=['POST'])
 def chat_receive():
     """Bob receives a message pushed directly from Alice's machine."""
+    global standard_bb84_key_store
     entry = request.json or {}
     if not entry.get('id'):
         return jsonify({"error": "Invalid message entry — missing id"}), 400
@@ -2126,6 +2138,12 @@ def chat_receive():
     existing_ids = {m['id'] for m in chat_messages}
     if entry['id'] not in existing_ids:
         chat_messages.append(entry)
+        # Ensure key store is available for decryption
+        if not standard_bb84_key_store:
+            _available_key = alice.shared_key or bob.shared_key
+            if _available_key:
+                standard_bb84_key_store = list(_available_key)
+                print(f"[Bob] Auto-populated key store from device: {len(standard_bb84_key_store)} bits")
         print(f"[Bob] Received message from {entry.get('sender')}: {entry.get('encrypted_hex')}")
     return jsonify({"success": True})
 
@@ -2572,11 +2590,20 @@ def recursive_send_message():
     if peer_ip:
         try:
             import requests as req_lib
+            # First, sync the final_key to Bob so he can decrypt this round's messages
+            # For Recursive BB84 on different machines, Bob needs the same key
+            key_for_peer = "".join(map(str, final_key))
+            sync_res = req_lib.post(f"http://{peer_ip}:5000/api/qkd/sync_key", 
+                                   json={"shared_key": key_for_peer}, timeout=3)
+            print(f"[Recursive] Synced round key to peer {peer_ip}: {len(final_key)} bits")
+            
+            # Then send the encrypted message
             peer_entry = dict(chat_entry)
             peer_entry["plaintext"] = ""
             peer_entry["key_used"]  = ""
             req_lib.post(f"http://{peer_ip}:5000/api/chat/receive", json=peer_entry, timeout=3)
-        except Exception:
+        except Exception as e:
+            print(f"[Recursive] Failed to sync to peer: {e}")
             pass
 
     return jsonify({
